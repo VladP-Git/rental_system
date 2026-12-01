@@ -51,13 +51,13 @@ class BookingRepository:
         )
         booking.full_clean()
         booking.save()
-        return booking
+        return BookingRepository.with_related().get(pk=booking.pk)
 
     @staticmethod
     def get_tenant_bookings(tenant) -> QuerySet[Booking]:
         return (
             Booking.objects.filter(tenant=tenant)
-            .select_related("listing", "listing__address")
+            .select_related("listing", "listing__address", "tenant")
             .order_by("-check_in", "-created_at")
         )
 
@@ -76,3 +76,7 @@ class BookingRepository:
             .select_related("listing", "listing__address", "tenant")
             .order_by(status_priority, "check_in")
         )
+    @staticmethod
+    def with_related(queryset: QuerySet[Booking] | None = None) -> QuerySet[Booking]:
+        base_qs = queryset if queryset is not None else Booking.objects.all()
+        return base_qs.select_related("listing", "listing__address", "tenant")

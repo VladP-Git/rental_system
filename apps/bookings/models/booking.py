@@ -8,7 +8,9 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from apps.core.constants import (
+    CANCELLATION_DEADLINE_DAYS,
     DEFAULT_CANCELLATION_DELTA,
+    MAX_BOOKING_HORIZON_DAYS,
     MAX_BOOKING_HORIZON_DELTA,
     MAX_GUESTS_COUNT,
     MIN_GUESTS_COUNT,
@@ -123,18 +125,33 @@ class Booking(SoftDeleteModel):
                 raise ValidationError({"check_in": _("Check-in date cannot be in the past.")})
             if self.check_in > today + MAX_BOOKING_HORIZON_DELTA:
                 raise ValidationError(
-                    {"check_in": _("Booking cannot be made more than 360 days in advance.")}
+                    {
+                        "check_in": _(
+                            "Booking cannot be made more than %(days)s days in advance."
+                        )
+                        % {"days": MAX_BOOKING_HORIZON_DAYS}
+                    }
                 )
             if self.listing_id and self.guests_count > self.listing.max_guests:
                 raise ValidationError(
-                    {"guests_count": _("Number of guests exceeds the maximum allowed for this listing.")}
+                    {
+                        "guests_count": _(
+                            "Number of guests exceeds the maximum allowed for this listing (%(max_guests)s)."
+                        )
+                        % {"max_guests": self.listing.max_guests}
+                    }
                 )
 
         if self.status == BookingStatus.CANCELED and not self.canceled_at:
             cancellation_deadline = self.check_in - DEFAULT_CANCELLATION_DELTA
             if today > cancellation_deadline:
                 raise ValidationError(
-                    {"status": _("Cancellation deadline for this booking has passed.")}
+                    {
+                        "status": _(
+                            "Cancellation is no longer allowed less than %(days)s days before check-in."
+                        )
+                        % {"days": CANCELLATION_DEADLINE_DAYS}
+                    }
                 )
 
     def save(self, *args, **kwargs):

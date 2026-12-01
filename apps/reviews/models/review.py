@@ -5,7 +5,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from apps.bookings.models.booking import Booking, BookingStatus
-from apps.core.constants import MAX_RATING_VALUE, MIN_RATING_VALUE, REVIEW_WINDOW_DELTA
+from apps.core.constants import MAX_RATING_VALUE, MIN_RATING_VALUE, REVIEW_WINDOW_DELTA, REVIEW_SUBMISSION_WINDOW_DAYS
 from apps.core.models import SoftDeleteModel
 
 
@@ -53,7 +53,14 @@ class Review(SoftDeleteModel):
 
         today = timezone.localdate()
         if today > self.booking.check_out + REVIEW_WINDOW_DELTA:
-            raise ValidationError({"booking": _("The review submission period for this booking has expired.")})
+            raise ValidationError(
+                {
+                    "booking": _(
+                        "The review submission period (%(days)s days) for this booking has expired."
+                    )
+                    % {"days": REVIEW_SUBMISSION_WINDOW_DAYS}
+                }
+            )
 
     def __str__(self) -> str:
         return f"Review #{self.pk} for booking #{self.booking_id} (rating: {self.rating})"

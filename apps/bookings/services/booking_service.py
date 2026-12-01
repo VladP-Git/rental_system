@@ -13,7 +13,12 @@ from apps.bookings.exceptions import (
 )
 from apps.bookings.models.booking import Booking, BookingStatus
 from apps.bookings.repositories.booking_repository import BookingRepository
-from apps.core.constants import DEFAULT_CANCELLATION_DELTA, MAX_BOOKING_HORIZON_DELTA
+from apps.core.constants import (
+    CANCELLATION_DEADLINE_DAYS,
+    DEFAULT_CANCELLATION_DELTA,
+    MAX_BOOKING_HORIZON_DAYS,
+    MAX_BOOKING_HORIZON_DELTA,
+)
 from apps.listings.models.listing import Listing
 
 logger = logging.getLogger("apps.bookings")
@@ -37,7 +42,10 @@ class BookingService:
         if check_in < today:
             raise BookingError(_("Check-in date cannot be in the past."))
         if check_in > today + MAX_BOOKING_HORIZON_DELTA:
-            raise BookingError(_("Booking cannot be made more than 360 days in advance."))
+            raise BookingError(
+                _("Booking cannot be made more than %(days)s days in advance.")
+                % {"days": MAX_BOOKING_HORIZON_DAYS}
+            )
 
         try:
             listing = (
@@ -56,7 +64,8 @@ class BookingService:
 
         if guests_count > listing.max_guests:
             raise BookingError(
-                _("Number of guests exceeds the maximum allowed for this listing.")
+                _("Number of guests exceeds the maximum allowed for this listing (%(max_guests)s).")
+                % {"max_guests": listing.max_guests}
             )
 
         if BookingRepository.has_overlapping_bookings(listing, check_in, check_out):
@@ -160,7 +169,8 @@ class BookingService:
         cancellation_deadline = booking.check_in - DEFAULT_CANCELLATION_DELTA
         if today > cancellation_deadline:
             raise BookingStatusTransitionError(
-                _("Cancellation is no longer allowed less than 2 days before check-in.")
+                _("Cancellation is no longer allowed less than %(days)s days before check-in.")
+                % {"days": CANCELLATION_DEADLINE_DAYS}
             )
 
         booking.status = BookingStatus.CANCELED

@@ -2,8 +2,9 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
-from apps.bookings.models.booking import Booking, BookingStatus
+from apps.bookings.models.booking import Booking
 from apps.core.constants import (
+    MAX_BOOKING_HORIZON_DAYS,
     MAX_BOOKING_HORIZON_DELTA,
     MAX_GUESTS_COUNT,
     MIN_GUESTS_COUNT,
@@ -12,6 +13,10 @@ from apps.listings.models.listing import Listing
 
 
 class BookingListSerializer(serializers.ModelSerializer):
+    """
+    Requires preloading of relationships via
+    select_related("listing", "listing__address", "tenant") в QuerySet.
+    """
     listing_title = serializers.CharField(source="listing.title", read_only=True)
     listing_city = serializers.CharField(source="listing.address.city", read_only=True)
     tenant_email = serializers.EmailField(source="tenant.email", read_only=True)
@@ -76,16 +81,27 @@ class BookingCreateSerializer(serializers.Serializer):
 
         if check_in > today + MAX_BOOKING_HORIZON_DELTA:
             raise serializers.ValidationError(
-                {"check_in": _("Booking cannot be made more than 360 days in advance.")}
+                {
+                    "check_in": _(
+                        "Booking cannot be made more than %(days)s days in advance."
+                    )
+                    % {"days": MAX_BOOKING_HORIZON_DAYS}
+                }
             )
 
         if guests_count > listing.max_guests:
             raise serializers.ValidationError(
-                {"guests_count": _("Number of guests exceeds the maximum allowed for this listing.")}
+                {
+                    "guests_count": _(
+                        "Number of guests exceeds the maximum allowed for this listing (%(max_guests)s)."
+                    )
+                    % {"max_guests": listing.max_guests}
+                }
             )
 
         request = self.context.get("request")
-        if request and request.user.is_authenticated and listing.landlord_id == request.user.id:
+        user = getattr(request, "user", None)
+        if user and getattr(user, "is_authenticated", False) and listing.landlord_id == user.id:
             raise serializers.ValidationError(
                 {"listing": _("Landlord cannot book their own listing.")}
             )
@@ -98,7 +114,6 @@ class BookingStatusActionSerializer(serializers.Serializer):
     An empty serializer for Swagger/OpenAPI documentation of status-change endpoints
     (confirm, reject, cancel, complete) that do not require a request body.
     """
-
     status = serializers.IntegerField(read_only=True)
     status_display = serializers.CharField(source="get_status_display", read_only=True)
     canceled_at = serializers.DateTimeField(read_only=True)
