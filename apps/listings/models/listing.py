@@ -6,6 +6,7 @@ from django.core.validators import (
     MinLengthValidator,
     MinValueValidator,
     RegexValidator,
+    MaxLengthValidator,
 )
 from django.db import models
 from django.utils.translation import gettext_lazy as _
@@ -17,6 +18,7 @@ from apps.core.constants import (
     MIN_GUESTS_COUNT,
     MIN_LISTING_PRICE,
     MIN_ROOMS_COUNT,
+    MAX_DESCRIPTION_LENGTH,
 )
 from apps.core.managers import AllObjectsManager, SoftDeleteQuerySet
 from apps.core.models import SoftDeleteModel, TimeStampedModel
@@ -110,8 +112,7 @@ class Address(SoftDeleteModel):
         verbose_name_plural = _("Property addresses")
         constraints = [
             models.UniqueConstraint(
-                fields=["postal_code", "city", "street", "house_number", "apartment_number"],
-                condition=models.Q(deleted_at__isnull=True),
+                fields=["postal_code", "city", "street", "house_number", "apartment_number", "deleted_at"],
                 name="uq_active_property_address",
             ),
         ]
@@ -144,7 +145,10 @@ class Listing(SoftDeleteModel):
         verbose_name=_("Title"),
     )
     description = models.TextField(
-        validators=[MinLengthValidator(20)],
+        validators=[
+            MinLengthValidator(20),
+            MaxLengthValidator(MAX_DESCRIPTION_LENGTH),
+        ],
         verbose_name=_("Description"),
     )
     price = models.DecimalField(

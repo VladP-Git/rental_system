@@ -1,7 +1,11 @@
+from datetime import timedelta
+
 from django.db import transaction
 from django.db.models import Avg, Count, OuterRef, QuerySet, Subquery, Value
 from django.db.models.functions import Coalesce
+from django.utils import timezone
 
+from apps.core.constants import ANALYTICS_DEDUPLICATION_MINUTES
 from apps.listings.models.listing import (
     Address,
     Listing,
@@ -95,9 +99,19 @@ class ListingRepository:
 
     @staticmethod
     def record_view(*, listing: Listing, user) -> None:
+        auth_user = user if (user and user.is_authenticated) else None
+        cutoff = timezone.now() - timedelta(minutes=ANALYTICS_DEDUPLICATION_MINUTES)
+
+        if auth_user and ListingViewHistory.objects.filter(
+            listing=listing,
+            user=auth_user,
+            viewed_at__gte=cutoff,
+        ).exists():
+            return
+
         ListingViewHistory.objects.create(
             listing=listing,
-            user=user if (user and user.is_authenticated) else None,
+            user=auth_user,
         )
 
     @staticmethod
@@ -105,10 +119,21 @@ class ListingRepository:
         cleaned = raw_query.strip()
         if not cleaned:
             return
+        normalized = cleaned.lower()[:255]
+        auth_user = user if (user and user.is_authenticated) else None
+        cutoff = timezone.now() - timedelta(minutes=ANALYTICS_DEDUPLICATION_MINUTES)
+
+        if auth_user and SearchQueryHistory.objects.filter(
+            user=auth_user,
+            normalized_query=normalized,
+            created_at__gte=cutoff,
+        ).exists():
+            return
+
         SearchQueryHistory.objects.create(
-            user=user if (user and user.is_authenticated) else None,
+            user=auth_user,
             raw_query=cleaned[:255],
-            normalized_query=cleaned.lower()[:255],
+            normalized_query=normalized,
         )
 
     @staticmethod

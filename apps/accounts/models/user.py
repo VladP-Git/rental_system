@@ -2,7 +2,6 @@ from django.contrib.auth.base_user import AbstractBaseUser, BaseUserManager
 from django.contrib.auth.models import PermissionsMixin
 from django.core.validators import MinLengthValidator
 from django.db import models
-from django.db.models.functions import Lower
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
@@ -73,12 +72,6 @@ class User(AbstractBaseUser, PermissionsMixin, SoftDeleteModel):
         db_table = "accounts_users"
         verbose_name = _("User")
         verbose_name_plural = _("Users")
-        constraints = [
-            models.UniqueConstraint(
-                Lower("email"),
-                name="uq_user_email_lower",
-            ),
-        ]
 
     def save(self, *args, **kwargs):
         if self.email:

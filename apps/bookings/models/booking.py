@@ -7,11 +7,10 @@ from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from apps.bookings.validators import validate_booking_dates_and_guests
 from apps.core.constants import (
     CANCELLATION_DEADLINE_DAYS,
     DEFAULT_CANCELLATION_DELTA,
-    MAX_BOOKING_HORIZON_DAYS,
-    MAX_BOOKING_HORIZON_DELTA,
     MAX_GUESTS_COUNT,
     MIN_GUESTS_COUNT,
 )
@@ -115,34 +114,19 @@ class Booking(SoftDeleteModel):
 
     def clean(self) -> None:
         super().clean()
-        if not self.check_in:
+        if not self.check_in or not self.check_out:
             return
 
-        today = timezone.localdate()
-
-        if self._state.adding:
-            if self.check_in < today:
-                raise ValidationError({"check_in": _("Check-in date cannot be in the past.")})
-            if self.check_in > today + MAX_BOOKING_HORIZON_DELTA:
-                raise ValidationError(
-                    {
-                        "check_in": _(
-                            "Booking cannot be made more than %(days)s days in advance."
-                        )
-                        % {"days": MAX_BOOKING_HORIZON_DAYS}
-                    }
-                )
-            if self.listing_id and self.guests_count > self.listing.max_guests:
-                raise ValidationError(
-                    {
-                        "guests_count": _(
-                            "Number of guests exceeds the maximum allowed for this listing (%(max_guests)s)."
-                        )
-                        % {"max_guests": self.listing.max_guests}
-                    }
-                )
+        validate_booking_dates_and_guests(
+            check_in=self.check_in,
+            check_out=self.check_out,
+            guests_count=self.guests_count,
+            max_guests=self.listing.max_guests if self.listing_id else None,
+            check_future=self._state.adding,
+        )
 
         if self.status == BookingStatus.CANCELED and not self.canceled_at:
+            today = timezone.localdate()
             cancellation_deadline = self.check_in - DEFAULT_CANCELLATION_DELTA
             if today > cancellation_deadline:
                 raise ValidationError(

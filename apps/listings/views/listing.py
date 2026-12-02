@@ -68,7 +68,10 @@ class ListingViewSet(viewsets.ModelViewSet):
 
     def list(self, request, *args, **kwargs):
         search_term = request.query_params.get("search", "").strip()
-        if search_term:
+        page_param = request.query_params.get("page")
+        # The query is captured only on the first page,
+        # and not when simply toggling sort options without performing a new search.
+        if search_term and page_param in (None, "", "1") and "ordering" not in request.query_params:
             ListingRepository.record_search_query(raw_query=search_term, user=request.user)
         return super().list(request, *args, **kwargs)
 

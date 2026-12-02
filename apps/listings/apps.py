@@ -8,6 +8,7 @@ def register_sqlite_unicode_lower(sender, connection, **kwargs):
             "LOWER",
             1,
             lambda value: value.lower() if isinstance(value, str) else value,
+            deterministic=True,
         )
 
 

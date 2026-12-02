@@ -1,11 +1,22 @@
 from django.core.exceptions import ValidationError
-from django.core.validators import MaxValueValidator, MinLengthValidator, MinValueValidator
+from django.core.validators import (
+    MaxLengthValidator,
+    MaxValueValidator,
+    MinLengthValidator,
+    MinValueValidator,
+)
 from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from apps.bookings.models.booking import Booking, BookingStatus
-from apps.core.constants import MAX_RATING_VALUE, MIN_RATING_VALUE, REVIEW_WINDOW_DELTA, REVIEW_SUBMISSION_WINDOW_DAYS
+from apps.core.constants import (
+    MAX_RATING_VALUE,
+    MAX_REVIEW_COMMENT_LENGTH,
+    MIN_RATING_VALUE,
+    REVIEW_SUBMISSION_WINDOW_DAYS,
+    REVIEW_WINDOW_DELTA,
+)
 from apps.core.models import SoftDeleteModel
 
 
@@ -24,7 +35,10 @@ class Review(SoftDeleteModel):
         verbose_name=_("Rating (1-5)"),
     )
     comment = models.TextField(
-        validators=[MinLengthValidator(5)],
+        validators=[
+            MinLengthValidator(5),
+            MaxLengthValidator(MAX_REVIEW_COMMENT_LENGTH),
+        ],
         verbose_name=_("Review text"),
     )
 
@@ -34,8 +48,7 @@ class Review(SoftDeleteModel):
         verbose_name_plural = _("Reviews")
         constraints = [
             models.UniqueConstraint(
-                fields=["booking"],
-                condition=models.Q(deleted_at__isnull=True),
+                fields=["booking", "deleted_at"],
                 name="uq_active_review_per_booking",
             ),
         ]
@@ -47,6 +60,9 @@ class Review(SoftDeleteModel):
         super().clean()
         if not self.booking_id:
             return
+
+        if Review.objects.filter(booking_id=self.booking_id).exclude(pk=self.pk).exists():
+            raise ValidationError({"booking": _("An active review already exists for this booking.")})
 
         if self.booking.status != BookingStatus.COMPLETED:
             raise ValidationError({"booking": _("A review can only be submitted after the stay is completed.")})
