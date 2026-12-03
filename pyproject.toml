@@ -14,7 +14,11 @@ dependencies = [
     "djangorestframework>=3.18.3",
     "djangorestframework-simplejwt>=5.5.1",
     "drf-spectacular>=0.30.0",
+    "langchain-core>=1.8.5",
+    "langchain-google-genai>=4.5.4",
+    "langchain-openai>=1.8.5",
     "pillow>=13.0.0",
+    "pydantic>=2.14.4",
 ]
 
 [tool.uv]

@@ -13,6 +13,8 @@ from apps.reviews.exceptions import (
 )
 from apps.reviews.models.review import Review
 from apps.reviews.repositories.review_repository import ReviewRepository
+from apps.analytics.tasks import process_review_sentiment_task
+
 
 logger = logging.getLogger("apps.reviews")
 
@@ -74,7 +76,7 @@ class ReviewService:
                 booking.pk,
                 rating,
             )
-            # Точка интеграции с модулем analytics (будет подключена на следующем шаге)
+            process_review_sentiment_task.enqueue(review.pk)
 
         transaction.on_commit(_post_create_hooks)
         return review
