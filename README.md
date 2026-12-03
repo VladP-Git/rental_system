@@ -54,7 +54,7 @@ DEFAULT_FROM_EMAIL=noreply@example.com
 PRIMARY_LLM_PROVIDER=google
 FALLBACK_LLM_PROVIDER=openai
 GEMINI_API_KEY=your-gemini-api-key
-OPENAI_API_KEY=your-openai-api-key
+GROQ_API_KEY=your-groq-api-key
 LLM_TIMEOUT_SECONDS=15
 ```
 

@@ -171,9 +171,9 @@ DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="noreply@rentalsystem.de"
 
 # AI / LangChain Config
 GEMINI_API_KEY = env("GEMINI_API_KEY", default="")
-OPENAI_API_KEY = env("OPENAI_API_KEY", default="")
-PRIMARY_LLM_MODEL = env("PRIMARY_LLM_MODEL", default="gemini-2.5-flash")
-FALLBACK_LLM_MODEL = env("FALLBACK_LLM_MODEL", default="gpt-4o-mini")
+GROQ_API_KEY = env("GROQ_API_KEY", default="")
+PRIMARY_LLM_MODEL = env("PRIMARY_LLM_MODEL", default="gemini-3.5-flash-lite")
+FALLBACK_LLM_MODEL = env("FALLBACK_LLM_MODEL", default="openai/gpt-oss-20b")
 
 # Django Tasks (фоновые задачи для отправки писем и ИИ-анализа)
 TASKS = {

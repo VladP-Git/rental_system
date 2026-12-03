@@ -40,10 +40,10 @@ Keep the response concise (3-5 sentences), natural, and without placeholder brac
 
 class SentimentAnalysisService:
     @staticmethod
-    def _build_llm_chain():
+    def _build_providers() -> list[tuple[str, object]]:
         """
-        Собирает цепочку LangChain со структурированным выводом и резервированием
-        провайдеров (Gemini -> OpenAI). Возвращает None, если API-ключи не заданы.
+        Возвращает упорядоченный список кортежей (имя_провайдера, runnable_цепочка)
+        для последовательного вызова с явным логированием переключений.
         """
         prompt = ChatPromptTemplate.from_messages(
             [
@@ -53,42 +53,34 @@ class SentimentAnalysisService:
                     "Property: {listing_title} ({city})\n"
                     "Guest name: {guest_name}\n"
                     "Rating: {rating}/5\n"
-                    "Review text: {comment}",
+                    "Review text: {comment}\n\n"
+                    "Respond strictly in JSON format with keys 'sentiment' (POSITIVE, NEUTRAL, or NEGATIVE) "
+                    "and 'response_text'.",
                 ),
             ]
         )
 
-        runnables = []
-        provider_names = []
+        providers: list[tuple[str, object]] = []
 
         if settings.GEMINI_API_KEY:
             primary_llm = ChatGoogleGenerativeAI(
                 model=settings.PRIMARY_LLM_MODEL,
                 google_api_key=settings.GEMINI_API_KEY,
-                temperature=0.3,
                 max_retries=1,
             ).with_structured_output(SentimentAnalysisSchema)
-            runnables.append(prompt | primary_llm)
-            provider_names.append(settings.PRIMARY_LLM_MODEL)
+            providers.append((f"gemini/{settings.PRIMARY_LLM_MODEL}", prompt | primary_llm))
 
-        if settings.OPENAI_API_KEY:
+        if settings.GROQ_API_KEY:
             fallback_llm = ChatOpenAI(
                 model=settings.FALLBACK_LLM_MODEL,
-                api_key=settings.OPENAI_API_KEY,
+                api_key=settings.GROQ_API_KEY,
+                base_url="https://api.groq.com/openai/v1",
                 temperature=0.3,
                 max_retries=1,
-            ).with_structured_output(SentimentAnalysisSchema)
-            runnables.append(prompt | fallback_llm)
-            provider_names.append(settings.FALLBACK_LLM_MODEL)
+            ).with_structured_output(SentimentAnalysisSchema, method="json_mode")
+            providers.append((f"groq/{settings.FALLBACK_LLM_MODEL}", prompt | fallback_llm))
 
-        if not runnables:
-            return None, "rule-based-fallback"
-
-        chain = runnables[0]
-        if len(runnables) > 1:
-            chain = chain.with_fallbacks(runnables[1:])
-
-        return chain, " -> ".join(provider_names)
+        return providers
 
     @staticmethod
     def _fallback_rule_based(review: Review) -> SentimentAnalysisSchema:
@@ -127,7 +119,6 @@ class SentimentAnalysisService:
             "booking__listing__address",
         ).get(pk=review_id)
 
-        chain, provider_label = cls._build_llm_chain()
         payload = {
             "listing_title": review.booking.listing.title,
             "city": review.booking.listing.address.city,
@@ -136,25 +127,42 @@ class SentimentAnalysisService:
             "comment": review.comment,
         }
 
-        if chain is not None:
+        result: SentimentAnalysisSchema | None = None
+        used_provider: str = "rule-based-fallback"
+
+        for provider_name, chain in cls._build_providers():
             try:
-                result: SentimentAnalysisSchema = chain.invoke(payload)
+                result = chain.invoke(payload)
+                used_provider = provider_name
+                logger.info(
+                    "Review #%s analyzed successfully via %s (sentiment=%s)",
+                    review.pk,
+                    provider_name,
+                    result.sentiment,
+                )
+                break
             except Exception as exc:
                 logger.warning(
-                    "LLM chain failed for review #%s (%s). Switching to rule-based fallback.",
+                    "Provider %s failed for review #%s (%s). Trying next provider...",
+                    provider_name,
                     review.pk,
                     exc,
                 )
-                result = cls._fallback_rule_based(review)
-                provider_label = f"{provider_label} (fallback: rule-based)"
-        else:
+
+        if result is None:
             result = cls._fallback_rule_based(review)
+            logger.info(
+                "Review #%s analyzed via %s (sentiment=%s)",
+                review.pk,
+                used_provider,
+                result.sentiment,
+            )
 
         analysis, _ = ReviewSentimentAnalysis.objects.update_or_create(
             review=review,
             defaults={
                 "sentiment": result.sentiment,
-                "provider_used": provider_label,
+                "provider_used": used_provider,
                 "generated_response": result.response_text,
                 "action_status": AutoActionStatus.PENDING,
                 "error_details": "",
