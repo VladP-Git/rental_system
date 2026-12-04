@@ -126,39 +126,36 @@ class ListingRepository:
 
     @staticmethod
     def record_view(*, listing: Listing, user) -> None:
-        auth_user = user if (user and user.is_authenticated) else None
-        cutoff = timezone.now() - timedelta(minutes=ANALYTICS_DEDUPLICATION_MINUTES)
-
-        if auth_user and ListingViewHistory.objects.filter(
-            listing=listing,
-            user=auth_user,
-            viewed_at__gte=cutoff,
-        ).exists():
+        if not user or not user.is_authenticated:
             return
 
-        ListingViewHistory.objects.create(
+        ListingViewHistory.objects.update_or_create(
             listing=listing,
-            user=auth_user,
+            user=user,
+            defaults={"viewed_at": timezone.now()},
         )
 
     @staticmethod
     def record_search_query(*, raw_query: str, user) -> None:
+        if not user or not user.is_authenticated:
+            return
+
         cleaned = raw_query.strip()
         if not cleaned:
             return
+
         normalized = cleaned.lower()[:255]
-        auth_user = user if (user and user.is_authenticated) else None
         cutoff = timezone.now() - timedelta(minutes=ANALYTICS_DEDUPLICATION_MINUTES)
 
-        if auth_user and SearchQueryHistory.objects.filter(
-            user=auth_user,
+        if SearchQueryHistory.objects.filter(
+            user=user,
             normalized_query=normalized,
             created_at__gte=cutoff,
         ).exists():
             return
 
         SearchQueryHistory.objects.create(
-            user=auth_user,
+            user=user,
             raw_query=cleaned[:255],
             normalized_query=normalized,
         )

@@ -197,7 +197,7 @@ class Command(BaseCommand):
             )
 
         for _ in range(25):
-            ListingViewHistory.objects.create(
+            ListingViewHistory.objects.get_or_create(
                 listing=random.choice(listings),
                 user=random.choice(tenants),
             )

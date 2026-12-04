@@ -267,9 +267,7 @@ class ListingViewHistory(models.Model):
     )
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
+        on_delete=models.CASCADE,
         related_name="viewed_listings",
         verbose_name=_("User"),
     )
@@ -281,10 +279,16 @@ class ListingViewHistory(models.Model):
     class Meta:
         db_table = "listings_listing_views"
         verbose_name = _("Listing view history")
-        verbose_name_plural = _("Listing views history")
+        verbose_name_plural = _("Listing view histories")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["listing", "user"],
+                name="uq_listing_user_view",
+            ),
+        ]
         indexes = [
-            models.Index(fields=["listing", "-viewed_at"], name="idx_view_listing_time"),
             models.Index(fields=["user", "-viewed_at"], name="idx_view_user_time"),
+            models.Index(fields=["listing", "-viewed_at"], name="idx_view_listing_time"),
         ]
 
     def __str__(self) -> str:
