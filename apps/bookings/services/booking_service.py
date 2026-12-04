@@ -136,7 +136,7 @@ class BookingService:
 
     @classmethod
     @transaction.atomic
-    def confirm_booking(*, booking_id: int, landlord) -> Booking:
+    def confirm_booking(cls, *, booking_id: int, landlord) -> Booking:
         try:
             booking = (
                 Booking.objects.select_for_update()

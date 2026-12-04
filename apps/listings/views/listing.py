@@ -79,6 +79,10 @@ class ListingViewSet(viewsets.ModelViewSet):
         instance = self.get_object()
         if not request.user.is_authenticated or instance.landlord_id != request.user.id:
             ListingRepository.record_view(listing=instance, user=request.user)
+            # Обновляем значение в памяти, если запись не была отфильтрована дедупликацией
+            from apps.listings.models.listing import ListingViewHistory
+
+            instance.views_count = ListingViewHistory.objects.filter(listing=instance).count()
         serializer = self.get_serializer(instance)
         return Response(serializer.data)
 
