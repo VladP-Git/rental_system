@@ -77,7 +77,8 @@ class ListingViewSet(viewsets.ModelViewSet):
 
     def retrieve(self, request, *args, **kwargs):
         instance = self.get_object()
-        ListingRepository.record_view(listing=instance, user=request.user)
+        if not request.user.is_authenticated or instance.landlord_id != request.user.id:
+            ListingRepository.record_view(listing=instance, user=request.user)
         serializer = self.get_serializer(instance)
         return Response(serializer.data)
 

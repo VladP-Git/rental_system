@@ -86,10 +86,37 @@ class ListingRepository:
     @transaction.atomic
     def update_listing(*, listing: Listing, address_data: dict | None, listing_data: dict) -> Listing:
         if address_data:
-            for field, value in address_data.items():
-                setattr(listing.address, field, value.strip() if isinstance(value, str) else value)
-            listing.address.full_clean()
-            listing.address.save()
+            merged_address = {
+                "federal_state": address_data.get("federal_state", listing.address.federal_state),
+                "city": address_data.get("city", listing.address.city).strip(),
+                "district": address_data.get("district", listing.address.district).strip(),
+                "postal_code": address_data.get("postal_code", listing.address.postal_code).strip(),
+                "street": address_data.get("street", listing.address.street).strip(),
+                "house_number": address_data.get("house_number", listing.address.house_number).strip(),
+                "apartment_number": address_data.get(
+                    "apartment_number", listing.address.apartment_number
+                ).strip(),
+            }
+            new_address, _ = Address.objects.get_or_create(
+                postal_code=merged_address["postal_code"],
+                city=merged_address["city"],
+                street=merged_address["street"],
+                house_number=merged_address["house_number"],
+                apartment_number=merged_address["apartment_number"],
+                defaults={
+                    "federal_state": merged_address["federal_state"],
+                    "district": merged_address["district"],
+                },
+            )
+            if new_address.federal_state != merged_address["federal_state"] or (
+                merged_address["district"] and new_address.district != merged_address["district"]
+            ):
+                new_address.federal_state = merged_address["federal_state"]
+                new_address.district = merged_address["district"]
+                new_address.full_clean()
+                new_address.save()
+
+            listing.address = new_address
 
         for field, value in listing_data.items():
             setattr(listing, field, value)

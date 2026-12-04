@@ -102,6 +102,15 @@ class ReviewService:
         if review.booking.tenant_id != author.id:
             raise ReviewPermissionError(_("You can only edit your own reviews."))
 
+        today = timezone.localdate()
+        if today > review.booking.check_out + REVIEW_WINDOW_DELTA:
+            raise ReviewValidationError(
+                _(
+                    "The review editing period (%(days)s days) for this booking has expired."
+                )
+                % {"days": REVIEW_SUBMISSION_WINDOW_DAYS}
+            )
+
         update_fields = ["updated_at"]
         if rating is not None:
             review.rating = rating
@@ -113,9 +122,11 @@ class ReviewService:
         review.full_clean()
         review.save(update_fields=update_fields)
 
-        transaction.on_commit(
-            lambda: logger.info("Review #%s updated by user #%s", review.pk, author.id)
-        )
+        def _post_update_hooks():
+            logger.info("Review #%s updated by user #%s", review.pk, author.id)
+            process_review_sentiment_task.enqueue(review.pk)
+
+        transaction.on_commit(_post_update_hooks)
         return ReviewRepository.with_related().get(pk=review.pk)
 
     @staticmethod

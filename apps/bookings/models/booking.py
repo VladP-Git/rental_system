@@ -22,8 +22,9 @@ class BookingStatus(models.IntegerChoices):
     PENDING = 1, _("Pending confirmation")
     CONFIRMED = 2, _("Confirmed")
     REJECTED = 3, _("Rejected by landlord")
-    CANCELED = 4, _("Canceled by tenant")
+    CANCELED = 4, _("Canceled")
     COMPLETED = 5, _("Completed")
+    EXPIRED = 6, _("Expired")
 
 
 class Booking(SoftDeleteModel):
@@ -68,6 +69,14 @@ class Booking(SoftDeleteModel):
         null=True,
         blank=True,
         verbose_name=_("Canceled at"),
+    )
+    canceled_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="canceled_bookings",
+        verbose_name=_("Canceled by"),
     )
 
     class Meta:
@@ -142,8 +151,9 @@ class Booking(SoftDeleteModel):
         if self.status == BookingStatus.CANCELED:
             if self.canceled_at is None:
                 self.canceled_at = timezone.now()
-        elif self.canceled_at is not None:
+        elif self.canceled_at is not None or self.canceled_by_id is not None:
             self.canceled_at = None
+            self.canceled_by = None
 
         super().save(*args, **kwargs)
 

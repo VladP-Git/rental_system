@@ -141,7 +141,7 @@ class BookingViewSet(
         try:
             updated = BookingService.cancel_booking(
                 booking_id=booking.id,
-                tenant=request.user,
+                actor=request.user,
             )
         except BookingError as exc:
             return self.handle_booking_error(exc)

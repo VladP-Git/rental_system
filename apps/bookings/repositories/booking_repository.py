@@ -1,16 +1,28 @@
 from datetime import date
 
-from django.db.models import Case, QuerySet, Value, When
+from django.db.models import Case, Q, QuerySet, Value, When
+from django.utils import timezone
 
 from apps.bookings.models.booking import Booking, BookingStatus
+from apps.core.constants import PENDING_EXPIRATION_DELTA
 from apps.listings.models.listing import Listing
 
 
 class BookingRepository:
-    OCCUPYING_STATUSES: tuple[int, ...] = (
-        BookingStatus.PENDING,
-        BookingStatus.CONFIRMED,
-    )
+    @staticmethod
+    def active_occupying_q() -> Q:
+        """
+        Условие для заявок, реально занимающих календарь:
+        - подтверждённые (CONFIRMED), либо
+        - ожидающие подтверждения (PENDING), у которых не истёк срок ответа (48 ч) и дата заезда >= сегодня.
+        """
+        today = timezone.localdate()
+        expiration_cutoff = timezone.now() - PENDING_EXPIRATION_DELTA
+        return Q(status=BookingStatus.CONFIRMED) | Q(
+            status=BookingStatus.PENDING,
+            created_at__gte=expiration_cutoff,
+            check_in__gte=today,
+        )
 
     @classmethod
     def has_overlapping_bookings(
@@ -19,20 +31,38 @@ class BookingRepository:
         check_in: date,
         check_out: date,
     ) -> bool:
-        """
-        Checks for date overlaps using the idx_bkg_overlap_lookup index.
-        The strict inequality (check_in < new_check_out and check_out > new_check_in)
-        allows a new guest to check in on the same day the previous guest checks out.
-        """
-        return Booking.objects.filter(
-            listing=listing,
-            status__in=cls.OCCUPYING_STATUSES,
-            check_in__lt=check_out,
-            check_out__gt=check_in,
-        ).exists()
+        return (
+            Booking.objects.filter(
+                listing=listing,
+                check_in__lt=check_out,
+                check_out__gt=check_in,
+            )
+            .filter(cls.active_occupying_q())
+            .exists()
+        )
+
+    @classmethod
+    def count_active_pending_for_tenant(cls, tenant, listing: Listing | None = None) -> int:
+        today = timezone.localdate()
+        expiration_cutoff = timezone.now() - PENDING_EXPIRATION_DELTA
+        qs = Booking.objects.filter(
+            tenant=tenant,
+            status=BookingStatus.PENDING,
+            created_at__gte=expiration_cutoff,
+            check_in__gte=today,
+        )
+        if listing is not None:
+            qs = qs.filter(listing=listing)
+        return qs.count()
 
     @staticmethod
+    def with_related(queryset: QuerySet[Booking] | None = None) -> QuerySet[Booking]:
+        base_qs = queryset if queryset is not None else Booking.objects.all()
+        return base_qs.select_related("listing", "listing__address", "tenant", "canceled_by")
+
+    @classmethod
     def create_booking(
+        cls,
         *,
         listing: Listing,
         tenant,
@@ -51,32 +81,25 @@ class BookingRepository:
         )
         booking.full_clean()
         booking.save()
-        return BookingRepository.with_related().get(pk=booking.pk)
+        return cls.with_related().get(pk=booking.pk)
 
-    @staticmethod
-    def get_tenant_bookings(tenant) -> QuerySet[Booking]:
-        return (
-            Booking.objects.filter(tenant=tenant)
-            .select_related("listing", "listing__address", "tenant")
-            .order_by("-check_in", "-created_at")
+    @classmethod
+    def get_tenant_bookings(cls, tenant) -> QuerySet[Booking]:
+        return cls.with_related(Booking.objects.filter(tenant=tenant)).order_by(
+            "-check_in", "-created_at"
         )
 
-    @staticmethod
-    def get_landlord_bookings(landlord) -> QuerySet[Booking]:
+    @classmethod
+    def get_landlord_bookings(cls, landlord) -> QuerySet[Booking]:
         status_priority = Case(
             When(status=BookingStatus.PENDING, then=Value(0)),
             When(status=BookingStatus.CONFIRMED, then=Value(1)),
             When(status=BookingStatus.COMPLETED, then=Value(2)),
-            When(status=BookingStatus.CANCELED, then=Value(3)),
-            When(status=BookingStatus.REJECTED, then=Value(4)),
-            default=Value(5),
+            When(status=BookingStatus.EXPIRED, then=Value(3)),
+            When(status=BookingStatus.CANCELED, then=Value(4)),
+            When(status=BookingStatus.REJECTED, then=Value(5)),
+            default=Value(6),
         )
-        return (
-            Booking.objects.filter(listing__landlord=landlord)
-            .select_related("listing", "listing__address", "tenant")
-            .order_by(status_priority, "check_in")
+        return cls.with_related(Booking.objects.filter(listing__landlord=landlord)).order_by(
+            status_priority, "check_in"
         )
-    @staticmethod
-    def with_related(queryset: QuerySet[Booking] | None = None) -> QuerySet[Booking]:
-        base_qs = queryset if queryset is not None else Booking.objects.all()
-        return base_qs.select_related("listing", "listing__address", "tenant")

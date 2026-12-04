@@ -42,6 +42,7 @@ class BookingListSerializer(serializers.ModelSerializer):
             "status",
             "status_display",
             "canceled_at",
+            "canceled_by",
             "created_at",
             "updated_at",
         )
