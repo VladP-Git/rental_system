@@ -20,7 +20,7 @@ fi
 
 echo "=== 2. Установка Docker, Compose, Buildx, Git, Cron и bind-utils ==="
 sudo dnf update -y
-sudo dnf install -y docker cronie git curl bind-utils
+sudo dnf install -y docker cronie git bind-utils
 sudo systemctl enable --now docker
 sudo systemctl enable --now crond
 sudo usermod -aG docker ec2-user
@@ -100,7 +100,7 @@ curl -s "https://update.dedyn.io" --user "${DESEC_DOMAIN}:${DESEC_TOKEN}" >> "$L
 printf ' <<< - РЕЗУЛЬТАТ <<<\n' >> "$LOG"
 printf 'Актуальные данные:\n' >> "$LOG"
 nslookup "${DESEC_DOMAIN}" >> "$LOG" 2>&1
-printf '----------------------------------------\n' >> "$LOG"
+printf '%s\n' '----------------------------------------' >> "$LOG"
 EOF
 
 chmod +x "$DNS_DIR/dedyn_update_ip.sh"
@@ -109,9 +109,10 @@ sudo chown -R ec2-user:ec2-user "$DNS_DIR"
 # Первый запуск привязки IP сразу при старте инстанса
 sudo -u ec2-user "$DNS_DIR/dedyn_update_ip.sh"
 
-CRON_JOB="*/2 * * * * $DNS_DIR/dedyn_update_ip.sh"
-(sudo -u ec2-user crontab -l 2>/dev/null | grep -v "dedyn_update_ip.sh"; echo "$CRON_JOB") | sudo -u ec2-user crontab -
-
+CRON_JOB="*/5 * * * * $DNS_DIR/dedyn_update_ip.sh"
+(sudo -u ec2-user crontab -l 2>/dev/null | grep -v "dedyn_update_ip.sh" || true; echo "$CRON_JOB") | sudo -u ec2-user crontab -
+crontab -l
+sudo systemctl status crond
 echo "=== 6. Автозапуск контейнеров, если .env на месте ==="
 if [ -f "$APP_DIR/.env" ]; then
     cd "$APP_DIR"

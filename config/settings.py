@@ -11,7 +11,7 @@ LOGS_DIR.mkdir(exist_ok=True)
 
 env = environ.Env(
     DEBUG=(bool, False),
-    ALLOWED_HOSTS=(list, ["127.0.0.1", "localhost"]),
+    ALLOWED_HOSTS=(list, ["127.0.0.1", "localhost", "rental-system.fox-serverlab.dedyn.io"]),
 )
 environ.Env.read_env(BASE_DIR / ".env")
 
@@ -70,6 +70,12 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = "config.wsgi.application"
+
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+CSRF_TRUSTED_ORIGINS = env.list(
+    "CSRF_TRUSTED_ORIGINS",
+    default=["https://rental-system.fox-serverlab.dedyn.io"],
+)
 
 DB_ENGINE = env("DB_ENGINE", default="django.db.backends.sqlite3")
 
