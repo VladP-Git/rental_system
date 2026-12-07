@@ -29,12 +29,12 @@ GERMAN_CITIES = [
     ("Berlin", "Prenzlauer Berg", FederalState.BERLIN, "10435"),
     ("Hamburg", "Altona", FederalState.HAMBURG, "22767"),
     ("München", "Schwabing", FederalState.BAYERN, "80801"),
-    ("Magdeburg", "Altstadt", FederalState.SACHSEN_ANHALT, "39104"),
-    ("Magdeburg", "Reform", FederalState.SACHSEN_ANHALT, "39118"),
     ("Frankfurt am Main", "Sachsenhausen", FederalState.HESSEN, "60594"),
     ("Köln", "Ehrenfeld", FederalState.NORDRHEIN_WESTFALEN, "50823"),
     ("Dresden", "Neustadt", FederalState.SACHSEN, "01097"),
     ("Leipzig", "Plagwitz", FederalState.SACHSEN, "04229"),
+    ("Stuttgart", "Mitte", FederalState.BADEN_WUERTTEMBERG, "70173"),
+    ("Düsseldorf", "Altstadt", FederalState.NORDRHEIN_WESTFALEN, "40213"),
 ]
 
 SAMPLE_REVIEWS = [
