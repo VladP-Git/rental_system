@@ -71,9 +71,7 @@ class Review(SoftDeleteModel):
         if today > self.booking.check_out + REVIEW_WINDOW_DELTA:
             raise ValidationError(
                 {
-                    "booking": _(
-                        "The review submission period (%(days)s days) for this booking has expired."
-                    )
+                    "booking": _("The review submission period (%(days)s days) for this booking has expired.")
                     % {"days": REVIEW_SUBMISSION_WINDOW_DAYS}
                 }
             )

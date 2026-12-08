@@ -1,4 +1,5 @@
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -30,9 +31,7 @@ class ListingViewSet(viewsets.ModelViewSet):
     """
 
     filterset_class = ListingFilterSet
-    filter_backends = (
-        *viewsets.ModelViewSet.filter_backends,
-    )
+    filter_backends = (*viewsets.ModelViewSet.filter_backends,)
     ordering_fields = ("price", "created_at", "views_count", "reviews_count", "average_rating")
     ordering = ("-created_at",)
 
@@ -51,9 +50,7 @@ class ListingViewSet(viewsets.ModelViewSet):
             return ListingRepository.get_landlord_listings(self.request.user)
 
         if self.action in ("update", "partial_update", "destroy"):
-            return ListingRepository.get_annotated_listings(
-                Listing.objects.filter(landlord=self.request.user)
-            )
+            return ListingRepository.get_annotated_listings(Listing.objects.filter(landlord=self.request.user))
 
         return ListingRepository.get_public_listings()
 
@@ -66,20 +63,75 @@ class ListingViewSet(viewsets.ModelViewSet):
             return ListingViewHistorySerializer
         return ListingListSerializer
 
+    @extend_schema(
+        summary="List active listings with filtering, search, and sorting",
+        parameters=[
+            OpenApiParameter("search", OpenApiTypes.STR, description="Keyword search in title and description"),
+            OpenApiParameter("city", OpenApiTypes.STR, description="Filter by city name (case-insensitive)"),
+            OpenApiParameter("district", OpenApiTypes.STR, description="Filter by city district"),
+            OpenApiParameter(
+                "federal_state",
+                OpenApiTypes.STR,
+                description="German federal state code (e.g., BE, BY, HH)",
+            ),
+            OpenApiParameter("min_price", OpenApiTypes.DECIMAL, description="Minimum price per night (EUR)"),
+            OpenApiParameter("max_price", OpenApiTypes.DECIMAL, description="Maximum price per night (EUR)"),
+            OpenApiParameter("min_rooms", OpenApiTypes.INT, description="Minimum number of rooms"),
+            OpenApiParameter("max_rooms", OpenApiTypes.INT, description="Maximum number of rooms"),
+            OpenApiParameter("min_guests", OpenApiTypes.INT, description="Minimum guest capacity"),
+            OpenApiParameter(
+                "property_type",
+                OpenApiTypes.STR,
+                description="Property type (APARTMENT, HOUSE, STUDIO, ROOM, TOWNHOUSE, VILLA)",
+            ),
+            OpenApiParameter(
+                "ordering",
+                OpenApiTypes.STR,
+                description=(
+                    "Sort by: price, -price, created_at, -created_at, "
+                    "views_count, -views_count, average_rating, -average_rating"
+                ),
+            ),
+        ],
+        responses={200: ListingListSerializer(many=True)},
+    )
     def list(self, request, *args, **kwargs):
         search_term = request.query_params.get("search", "").strip()
+        filter_keys = (
+            "min_price",
+            "max_price",
+            "city",
+            "district",
+            "federal_state",
+            "min_rooms",
+            "max_rooms",
+            "min_guests",
+            "property_type",
+        )
+        applied_filters = {
+            key: request.query_params.get(key).strip()
+            for key in filter_keys
+            if request.query_params.get(key, "").strip()
+        }
+
         page_param = request.query_params.get("page")
-        # The query is captured only on the first page,
-        # and not when simply toggling sort options without performing a new search.
-        if search_term and page_param in (None, "", "1") and "ordering" not in request.query_params:
-            ListingRepository.record_search_query(raw_query=search_term, user=request.user)
+        if (
+            (search_term or applied_filters)
+            and page_param in (None, "", "1")
+            and "ordering" not in request.query_params
+        ):
+            ListingRepository.record_search_query(
+                raw_query=search_term,
+                filters=applied_filters,
+                user=request.user,
+            )
         return super().list(request, *args, **kwargs)
 
     def retrieve(self, request, *args, **kwargs):
         instance = self.get_object()
         if not request.user.is_authenticated or instance.landlord_id != request.user.id:
             ListingRepository.record_view(listing=instance, user=request.user)
-            # Обновляем значение в памяти, если запись не была отфильтрована дедупликацией
+            # Refresh in-memory count after recording the view
             from apps.listings.models.listing import ListingViewHistory
 
             instance.views_count = ListingViewHistory.objects.filter(listing=instance).count()

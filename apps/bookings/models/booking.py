@@ -140,9 +140,7 @@ class Booking(SoftDeleteModel):
             if today > cancellation_deadline:
                 raise ValidationError(
                     {
-                        "status": _(
-                            "Cancellation is no longer allowed less than %(days)s days before check-in."
-                        )
+                        "status": _("Cancellation is no longer allowed less than %(days)s days before check-in.")
                         % {"days": CANCELLATION_DEADLINE_DAYS}
                     }
                 )

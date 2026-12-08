@@ -65,7 +65,7 @@ class ListingListSerializer(serializers.ModelSerializer):
 
 
 class ListingWriteSerializer(serializers.ModelSerializer):
-    address = AddressSerializer()
+    address = AddressSerializer(help_text="Property address details in Germany.")
 
     class Meta:
         model = Listing
@@ -77,13 +77,30 @@ class ListingWriteSerializer(serializers.ModelSerializer):
             "rooms_count",
             "max_guests",
             "property_type",
-            "is_active",
         )
+        extra_kwargs = {
+            "title": {"help_text": "Short attractive headline (5–200 characters)."},
+            "description": {"help_text": "Detailed property description (20–5000 characters)."},
+            "price": {"help_text": "Nightly rate in EUR (0.01 – 100000.00)."},
+            "rooms_count": {"help_text": "Number of rooms (1–9)."},
+            "max_guests": {"help_text": "Maximum allowed guests (1–20)."},
+            "property_type": {"help_text": "Category: APARTMENT, HOUSE, STUDIO, ROOM, or TOWNHOUSE."},
+        }
 
 
 class PopularSearchQuerySerializer(serializers.Serializer):
-    normalized_query = serializers.CharField(read_only=True)
-    search_count = serializers.IntegerField(read_only=True)
+    normalized_query = serializers.CharField(
+        read_only=True,
+        help_text="Normalized search phrase or canonical filter string.",
+    )
+    filters = serializers.DictField(
+        read_only=True,
+        help_text="Dictionary of search filters applied in the query.",
+    )
+    search_count = serializers.IntegerField(
+        read_only=True,
+        help_text="Total number of times this search was performed.",
+    )
 
 
 class ListingViewHistorySerializer(serializers.ModelSerializer):

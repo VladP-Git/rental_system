@@ -85,9 +85,7 @@ class BookingRepository:
 
     @classmethod
     def get_tenant_bookings(cls, tenant) -> QuerySet[Booking]:
-        return cls.with_related(Booking.objects.filter(tenant=tenant)).order_by(
-            "-check_in", "-created_at"
-        )
+        return cls.with_related(Booking.objects.filter(tenant=tenant)).order_by("-check_in", "-created_at")
 
     @classmethod
     def get_landlord_bookings(cls, landlord) -> QuerySet[Booking]:

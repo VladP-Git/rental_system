@@ -57,9 +57,7 @@ class ListingRepository:
 
     @classmethod
     def get_landlord_listings(cls, landlord) -> QuerySet[Listing]:
-        return cls.get_annotated_listings(
-            Listing.objects.filter(landlord=landlord)
-        ).order_by("-created_at")
+        return cls.get_annotated_listings(Listing.objects.filter(landlord=landlord)).order_by("-created_at")
 
     @staticmethod
     @transaction.atomic
@@ -93,9 +91,7 @@ class ListingRepository:
                 "postal_code": address_data.get("postal_code", listing.address.postal_code).strip(),
                 "street": address_data.get("street", listing.address.street).strip(),
                 "house_number": address_data.get("house_number", listing.address.house_number).strip(),
-                "apartment_number": address_data.get(
-                    "apartment_number", listing.address.apartment_number
-                ).strip(),
+                "apartment_number": address_data.get("apartment_number", listing.address.apartment_number).strip(),
             }
             new_address, _ = Address.objects.get_or_create(
                 postal_code=merged_address["postal_code"],
@@ -136,37 +132,57 @@ class ListingRepository:
         )
 
     @staticmethod
-    def record_search_query(*, raw_query: str, user) -> None:
+    def record_search_query(*, raw_query: str = "", filters: dict | None = None, user=None) -> None:
         if not user or not user.is_authenticated:
             return
 
-        cleaned = raw_query.strip()
-        if not cleaned:
+        cleaned_query = raw_query.strip()
+        clean_filters = {
+            k: str(v).strip() for k, v in (filters or {}).items() if v is not None and str(v).strip() != ""
+        }
+
+        if not cleaned_query and not clean_filters:
             return
 
-        normalized = cleaned.lower()[:255]
+        if cleaned_query:
+            normalized = cleaned_query.lower()[:255]
+        else:
+            filters_repr = "&".join(f"{k}={v.lower()}" for k, v in sorted(clean_filters.items()))
+            normalized = filters_repr[:255]
+
         cutoff = timezone.now() - timedelta(minutes=ANALYTICS_DEDUPLICATION_MINUTES)
 
         if SearchQueryHistory.objects.filter(
             user=user,
             normalized_query=normalized,
+            filters=clean_filters,
             created_at__gte=cutoff,
         ).exists():
             return
 
         SearchQueryHistory.objects.create(
             user=user,
-            raw_query=cleaned[:255],
+            raw_query=cleaned_query[:255],
             normalized_query=normalized,
+            filters=clean_filters,
         )
 
     @staticmethod
     def get_popular_search_queries(limit: int = 10) -> list[dict]:
-        return list(
+        popular = list(
             SearchQueryHistory.objects.values("normalized_query")
             .annotate(search_count=Count("id"))
             .order_by("-search_count", "normalized_query")[:limit]
         )
+        for item in popular:
+            latest = (
+                SearchQueryHistory.objects.filter(normalized_query=item["normalized_query"])
+                .order_by("-created_at")
+                .values_list("filters", flat=True)
+                .first()
+            )
+            item["filters"] = latest or {}
+        return popular
 
     @staticmethod
     def get_user_view_history(user, limit: int = 20) -> QuerySet[ListingViewHistory]:

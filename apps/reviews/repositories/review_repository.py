@@ -24,9 +24,7 @@ class ReviewRepository:
 
     @classmethod
     def get_user_reviews(cls, user) -> QuerySet[Review]:
-        return cls.with_related(
-            Review.objects.filter(booking__tenant=user)
-        ).order_by("-created_at")
+        return cls.with_related(Review.objects.filter(booking__tenant=user)).order_by("-created_at")
 
     @staticmethod
     def has_active_review(booking: Booking, exclude_pk: int | None = None) -> bool:

@@ -53,14 +53,22 @@ class BookingCreateSerializer(serializers.Serializer):
     listing = serializers.PrimaryKeyRelatedField(
         queryset=Listing.objects.filter(is_active=True),
         label=_("Listing"),
+        help_text="ID of an active, moderator-approved listing.",
     )
-    check_in = serializers.DateField(label=_("Check-in date"))
-    check_out = serializers.DateField(label=_("Check-out date"))
+    check_in = serializers.DateField(
+        label=_("Check-in date"),
+        help_text="Arrival date (YYYY-MM-DD, today or up to 360 days ahead).",
+    )
+    check_out = serializers.DateField(
+        label=_("Check-out date"),
+        help_text="Departure date (YYYY-MM-DD, strictly after check-in).",
+    )
     guests_count = serializers.IntegerField(
         min_value=MIN_GUESTS_COUNT,
         max_value=MAX_GUESTS_COUNT,
         default=1,
         label=_("Guests count"),
+        help_text="Number of guests (must not exceed listing max_guests).",
     )
 
     def validate(self, attrs: dict) -> dict:
@@ -80,9 +88,7 @@ class BookingCreateSerializer(serializers.Serializer):
         request = self.context.get("request")
         user = getattr(request, "user", None)
         if user and getattr(user, "is_authenticated", False) and listing.landlord_id == user.id:
-            raise serializers.ValidationError(
-                {"listing": _("Landlord cannot book their own listing.")}
-            )
+            raise serializers.ValidationError({"listing": _("Landlord cannot book their own listing.")})
 
         return attrs
 

@@ -7,7 +7,13 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from apps.accounts.constants import UserRole
-from apps.listings.models.listing import Address, FederalState, Listing, PropertyType
+from apps.listings.models.listing import (
+    Address,
+    FederalState,
+    Listing,
+    PropertyType,
+    SearchQueryHistory,
+)
 
 User = get_user_model()
 
@@ -33,7 +39,7 @@ class ListingsAPITests(APITestCase):
 
         self.list_url = reverse("listings:listing-list")
 
-    def test_only_landlord_can_create_listing(self):
+    def test_only_landlord_can_create_listing_and_premoderation_applies(self):
         payload = {
             "address": {
                 "federal_state": FederalState.BERLIN,
@@ -50,6 +56,7 @@ class ListingsAPITests(APITestCase):
             "rooms_count": 2,
             "max_guests": 4,
             "property_type": PropertyType.APARTMENT,
+            "is_active": True,  # Must be ignored by serializer during creation
         }
 
         self.client.force_authenticate(user=self.tenant)
@@ -59,9 +66,18 @@ class ListingsAPITests(APITestCase):
         self.client.force_authenticate(user=self.landlord)
         res_created = self.client.post(self.list_url, payload, format="json")
         self.assertEqual(res_created.status_code, status.HTTP_201_CREATED)
-        self.assertEqual(res_created.data["address"]["city"], "Berlin")
+        self.assertFalse(res_created.data["is_active"])
 
-    def test_owner_views_do_not_increment_popularity_and_unicode_search_works(self):
+        # Unapproved listing must not appear in the public catalog
+        res_public = self.client.get(self.list_url)
+        self.assertEqual(res_public.data["count"], 0)
+
+        # Moderator activates listing
+        Listing.objects.filter(pk=res_created.data["id"]).update(is_active=True)
+        res_public_after = self.client.get(self.list_url)
+        self.assertEqual(res_public_after.data["count"], 1)
+
+    def test_owner_views_excluded_unicode_search_and_filter_history_recorded(self):
         address = Address.objects.create(
             federal_state=FederalState.BAYERN,
             city="München",
@@ -79,20 +95,32 @@ class ListingsAPITests(APITestCase):
             rooms_count=3,
             max_guests=4,
             property_type=PropertyType.APARTMENT,
+            is_active=True,
         )
 
         detail_url = reverse("listings:listing-detail", kwargs={"pk": listing.pk})
 
-        # Просмотр владельцем не должен засчитываться
+        # Owner view must not increment popularity
         self.client.force_authenticate(user=self.landlord)
         self.client.get(detail_url)
 
-        # Просмотр арендатором засчитывается 1 раз
+        # Tenant view increments popularity once; repeated view does not duplicate
         self.client.force_authenticate(user=self.tenant)
         res_detail = self.client.get(detail_url)
         self.assertEqual(res_detail.data["views_count"], 1)
+        res_detail_repeat = self.client.get(detail_url)
+        self.assertEqual(res_detail_repeat.data["views_count"], 1)
 
-        # Поиск по умлауту в нижнем регистре ("gemütliche")
+        # Case-insensitive Unicode search with umlaut ("gemütliche")
         res_search = self.client.get(self.list_url, {"search": "gemütliche"})
         self.assertEqual(res_search.status_code, status.HTTP_200_OK)
         self.assertEqual(res_search.data["count"], 1)
+
+        # Filter-only query (without text search) must also be recorded in search history
+        res_filter = self.client.get(self.list_url, {"city": "München", "max_price": "200"})
+        self.assertEqual(res_filter.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_filter.data["count"], 1)
+
+        history_entry = SearchQueryHistory.objects.filter(user=self.tenant, raw_query="").first()
+        self.assertIsNotNone(history_entry)
+        self.assertEqual(history_entry.filters, {"city": "München", "max_price": "200"})

@@ -38,6 +38,4 @@ class ListingFilterSet(django_filters.FilterSet):
         cleaned = value.strip()
         if not cleaned:
             return queryset
-        return queryset.filter(
-            Q(title__icontains=cleaned) | Q(description__icontains=cleaned)
-        )
+        return queryset.filter(Q(title__icontains=cleaned) | Q(description__icontains=cleaned))

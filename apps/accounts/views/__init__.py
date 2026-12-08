@@ -4,8 +4,8 @@ from .auth import (
     LogoutAllView,
     LogoutView,
     ProfileView,
-    RegisterView,
     RefreshView,
+    RegisterView,
 )
 
 __all__ = [

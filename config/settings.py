@@ -26,12 +26,12 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
-    # Сторонние пакеты
+    # Third-party packages
     "rest_framework",
     "rest_framework_simplejwt.token_blacklist",
     "django_filters",
     "drf_spectacular",
-    # Приложения проекта
+    # Local applications
     "apps.core.apps.CoreConfig",
     "apps.accounts.apps.AccountsConfig",
     "apps.listings.apps.ListingsConfig",
@@ -140,12 +140,8 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # Django REST Framework
 REST_FRAMEWORK = {
-    "DEFAULT_AUTHENTICATION_CLASSES": (
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
-    ),
-    "DEFAULT_PERMISSION_CLASSES": (
-        "rest_framework.permissions.IsAuthenticated",
-    ),
+    "DEFAULT_AUTHENTICATION_CLASSES": ("rest_framework_simplejwt.authentication.JWTAuthentication",),
+    "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
     "DEFAULT_FILTER_BACKENDS": (
         "django_filters.rest_framework.DjangoFilterBackend",
         "rest_framework.filters.SearchFilter",
@@ -200,14 +196,14 @@ GROQ_API_KEY = env("GROQ_API_KEY", default="")
 PRIMARY_LLM_MODEL = env("PRIMARY_LLM_MODEL", default="gemini-3.5-flash-lite")
 FALLBACK_LLM_MODEL = env("FALLBACK_LLM_MODEL", default="openai/gpt-oss-20b")
 
-# Django Tasks (фоновые задачи для отправки писем и ИИ-анализа)
+# Django Tasks (background tasks for sentiment analysis and email notifications)
 TASKS = {
     "default": {
         "BACKEND": "django.tasks.backends.immediate.ImmediateBackend",
     }
 }
 
-# Логирование SQL-запросов и приложений
+# • SQL query and application logging
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,

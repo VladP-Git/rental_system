@@ -71,7 +71,5 @@ class ReviewUpdateSerializer(serializers.Serializer):
 
     def validate(self, attrs: dict) -> dict:
         if not attrs:
-            raise serializers.ValidationError(
-                _("At least one field (rating or comment) must be provided.")
-            )
+            raise serializers.ValidationError(_("At least one field (rating or comment) must be provided."))
         return attrs

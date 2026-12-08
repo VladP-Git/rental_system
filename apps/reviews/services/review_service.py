@@ -4,6 +4,7 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from apps.analytics.tasks import process_review_sentiment_task
 from apps.bookings.models.booking import Booking, BookingStatus
 from apps.core.constants import REVIEW_SUBMISSION_WINDOW_DAYS, REVIEW_WINDOW_DELTA
 from apps.reviews.exceptions import (
@@ -13,8 +14,6 @@ from apps.reviews.exceptions import (
 )
 from apps.reviews.models.review import Review
 from apps.reviews.repositories.review_repository import ReviewRepository
-from apps.analytics.tasks import process_review_sentiment_task
-
 
 logger = logging.getLogger("apps.reviews")
 
@@ -30,37 +29,25 @@ class ReviewService:
         comment: str,
     ) -> Review:
         try:
-            booking = (
-                Booking.objects.select_for_update()
-                .select_related("listing", "tenant")
-                .get(pk=booking_id)
-            )
+            booking = Booking.objects.select_for_update().select_related("listing", "tenant").get(pk=booking_id)
         except Booking.DoesNotExist as exc:
             raise ReviewError(_("Booking not found.")) from exc
 
         if booking.tenant_id != author.id:
-            raise ReviewPermissionError(
-                _("Only the tenant who completed the booking can leave a review.")
-            )
+            raise ReviewPermissionError(_("Only the tenant who completed the booking can leave a review."))
 
         if booking.status != BookingStatus.COMPLETED:
-            raise ReviewValidationError(
-                _("A review can only be submitted after the stay is completed.")
-            )
+            raise ReviewValidationError(_("A review can only be submitted after the stay is completed."))
 
         today = timezone.localdate()
         if today > booking.check_out + REVIEW_WINDOW_DELTA:
             raise ReviewValidationError(
-                _(
-                    "The review submission period (%(days)s days) for this booking has expired."
-                )
+                _("The review submission period (%(days)s days) for this booking has expired.")
                 % {"days": REVIEW_SUBMISSION_WINDOW_DAYS}
             )
 
         if ReviewRepository.has_active_review(booking):
-            raise ReviewValidationError(
-                _("An active review already exists for this booking.")
-            )
+            raise ReviewValidationError(_("An active review already exists for this booking."))
 
         review = ReviewRepository.create_review(
             booking=booking,
@@ -91,11 +78,7 @@ class ReviewService:
         comment: str | None = None,
     ) -> Review:
         try:
-            review = (
-                Review.objects.select_for_update()
-                .select_related("booking")
-                .get(pk=review_id)
-            )
+            review = Review.objects.select_for_update().select_related("booking").get(pk=review_id)
         except Review.DoesNotExist as exc:
             raise ReviewError(_("Review not found.")) from exc
 
@@ -105,9 +88,7 @@ class ReviewService:
         today = timezone.localdate()
         if today > review.booking.check_out + REVIEW_WINDOW_DELTA:
             raise ReviewValidationError(
-                _(
-                    "The review editing period (%(days)s days) for this booking has expired."
-                )
+                _("The review editing period (%(days)s days) for this booking has expired.")
                 % {"days": REVIEW_SUBMISSION_WINDOW_DAYS}
             )
 
@@ -133,11 +114,7 @@ class ReviewService:
     @transaction.atomic
     def delete_review(*, review_id: int, actor) -> None:
         try:
-            review = (
-                Review.objects.select_for_update()
-                .select_related("booking")
-                .get(pk=review_id)
-            )
+            review = Review.objects.select_for_update().select_related("booking").get(pk=review_id)
         except Review.DoesNotExist as exc:
             raise ReviewError(_("Review not found.")) from exc
 
@@ -146,6 +123,4 @@ class ReviewService:
             raise ReviewPermissionError(_("You can only delete your own reviews."))
 
         review.delete()
-        transaction.on_commit(
-            lambda: logger.info("Review #%s soft-deleted by user #%s", review_id, actor.id)
-        )
+        transaction.on_commit(lambda: logger.info("Review #%s soft-deleted by user #%s", review_id, actor.id))

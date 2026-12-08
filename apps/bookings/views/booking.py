@@ -52,9 +52,7 @@ class BookingViewSet(
 
         # For detail retrieval and status transition actions, return bookings
         # where the current user is either the tenant or the listing owner.
-        return BookingRepository.with_related(
-            Booking.objects.filter(Q(tenant=user) | Q(listing__landlord=user))
-        )
+        return BookingRepository.with_related(Booking.objects.filter(Q(tenant=user) | Q(listing__landlord=user)))
 
     def get_serializer_class(self):
         if self.action == "create":

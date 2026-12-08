@@ -18,20 +18,15 @@ def validate_booking_dates_and_guests(
     errors: dict[str, list[str]] = {}
 
     if check_out <= check_in:
-        errors.setdefault("check_out", []).append(
-            _("Check-out date must be later than check-in date.")
-        )
+        errors.setdefault("check_out", []).append(_("Check-out date must be later than check-in date."))
 
     if check_future:
         today = timezone.localdate()
         if check_in < today:
-            errors.setdefault("check_in", []).append(
-                _("Check-in date cannot be in the past.")
-            )
+            errors.setdefault("check_in", []).append(_("Check-in date cannot be in the past."))
         if check_in > today + MAX_BOOKING_HORIZON_DELTA:
             errors.setdefault("check_in", []).append(
-                _("Booking cannot be made more than %(days)s days in advance.")
-                % {"days": MAX_BOOKING_HORIZON_DAYS}
+                _("Booking cannot be made more than %(days)s days in advance.") % {"days": MAX_BOOKING_HORIZON_DAYS}
             )
 
     if guests_count is not None and max_guests is not None and guests_count > max_guests:

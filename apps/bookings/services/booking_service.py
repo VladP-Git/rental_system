@@ -68,16 +68,11 @@ class BookingService:
             raise BookingError(_("Check-in date cannot be in the past."))
         if check_in > today + MAX_BOOKING_HORIZON_DELTA:
             raise BookingError(
-                _("Booking cannot be made more than %(days)s days in advance.")
-                % {"days": MAX_BOOKING_HORIZON_DAYS}
+                _("Booking cannot be made more than %(days)s days in advance.") % {"days": MAX_BOOKING_HORIZON_DAYS}
             )
 
         try:
-            listing = (
-                Listing.objects.select_for_update()
-                .select_related("landlord")
-                .get(pk=listing_id)
-            )
+            listing = Listing.objects.select_for_update().select_related("landlord").get(pk=listing_id)
         except Listing.DoesNotExist as exc:
             raise BookingError(_("Listing not found.")) from exc
 
@@ -94,25 +89,16 @@ class BookingService:
             )
 
         if BookingRepository.count_active_pending_for_tenant(tenant, listing=listing) >= 1:
-            raise BookingError(
-                _("You already have an active pending booking request for this listing.")
-            )
+            raise BookingError(_("You already have an active pending booking request for this listing."))
 
-        if (
-            BookingRepository.count_active_pending_for_tenant(tenant)
-            >= MAX_ACTIVE_PENDING_BOOKINGS_PER_TENANT
-        ):
+        if BookingRepository.count_active_pending_for_tenant(tenant) >= MAX_ACTIVE_PENDING_BOOKINGS_PER_TENANT:
             raise BookingError(
-                _(
-                    "You cannot have more than %(limit)s active pending booking requests at the same time."
-                )
+                _("You cannot have more than %(limit)s active pending booking requests at the same time.")
                 % {"limit": MAX_ACTIVE_PENDING_BOOKINGS_PER_TENANT}
             )
 
         if BookingRepository.has_overlapping_bookings(listing, check_in, check_out):
-            raise BookingDateOverlapError(
-                _("The selected dates are already occupied for this listing.")
-            )
+            raise BookingDateOverlapError(_("The selected dates are already occupied for this listing."))
 
         booking = BookingRepository.create_booking(
             listing=listing,
@@ -135,49 +121,43 @@ class BookingService:
         return booking
 
     @classmethod
-    @transaction.atomic
     def confirm_booking(cls, *, booking_id: int, landlord) -> Booking:
-        try:
-            booking = (
-                Booking.objects.select_for_update()
-                .select_related("listing")
-                .get(pk=booking_id)
-            )
-        except Booking.DoesNotExist as exc:
-            raise BookingError(_("Booking not found.")) from exc
+        with transaction.atomic():
+            try:
+                booking = Booking.objects.select_for_update().select_related("listing").get(pk=booking_id)
+            except Booking.DoesNotExist as exc:
+                raise BookingError(_("Booking not found.")) from exc
 
-        if booking.listing.landlord_id != landlord.id:
-            raise BookingPermissionError(_("Only the listing owner can confirm this booking."))
+            if booking.listing.landlord_id != landlord.id:
+                raise BookingPermissionError(_("Only the listing owner can confirm this booking."))
 
-        if booking.status != BookingStatus.PENDING:
-            raise BookingStatusTransitionError(
-                _("Only bookings in 'Pending confirmation' status can be confirmed.")
-            )
+            if booking.status != BookingStatus.PENDING:
+                raise BookingStatusTransitionError(
+                    _("Only bookings in 'Pending confirmation' status can be confirmed.")
+                )
 
-        if cls._is_pending_expired(booking):
-            booking.status = BookingStatus.EXPIRED
-            booking.save(update_fields=["status", "updated_at"])
+            if cls._is_pending_expired(booking):
+                booking.status = BookingStatus.EXPIRED
+                booking.save(update_fields=["status", "updated_at"])
+                is_expired = True
+            else:
+                is_expired = False
+                booking.status = BookingStatus.CONFIRMED
+                booking.save(update_fields=["status", "updated_at"])
+
+        if is_expired:
             raise BookingStatusTransitionError(
                 _("This booking request has expired because the check-in date or response deadline has passed.")
             )
 
-        booking.status = BookingStatus.CONFIRMED
-        booking.save(update_fields=["status", "updated_at"])
-
-        transaction.on_commit(
-            lambda: logger.info("Booking #%s confirmed by landlord #%s", booking.pk, landlord.id)
-        )
+        logger.info("Booking #%s confirmed by landlord #%s", booking.pk, landlord.id)
         return booking
 
     @staticmethod
     @transaction.atomic
     def reject_booking(*, booking_id: int, landlord) -> Booking:
         try:
-            booking = (
-                Booking.objects.select_for_update()
-                .select_related("listing")
-                .get(pk=booking_id)
-            )
+            booking = Booking.objects.select_for_update().select_related("listing").get(pk=booking_id)
         except Booking.DoesNotExist as exc:
             raise BookingError(_("Booking not found.")) from exc
 
@@ -185,27 +165,19 @@ class BookingService:
             raise BookingPermissionError(_("Only the listing owner can reject this booking."))
 
         if booking.status != BookingStatus.PENDING:
-            raise BookingStatusTransitionError(
-                _("Only bookings in 'Pending confirmation' status can be rejected.")
-            )
+            raise BookingStatusTransitionError(_("Only bookings in 'Pending confirmation' status can be rejected."))
 
         booking.status = BookingStatus.REJECTED
         booking.save(update_fields=["status", "updated_at"])
 
-        transaction.on_commit(
-            lambda: logger.info("Booking #%s rejected by landlord #%s", booking.pk, landlord.id)
-        )
+        transaction.on_commit(lambda: logger.info("Booking #%s rejected by landlord #%s", booking.pk, landlord.id))
         return booking
 
     @staticmethod
     @transaction.atomic
     def cancel_booking(*, booking_id: int, actor) -> Booking:
         try:
-            booking = (
-                Booking.objects.select_for_update()
-                .select_related("listing")
-                .get(pk=booking_id)
-            )
+            booking = Booking.objects.select_for_update().select_related("listing").get(pk=booking_id)
         except Booking.DoesNotExist as exc:
             raise BookingError(_("Booking not found.")) from exc
 
@@ -213,14 +185,10 @@ class BookingService:
         is_landlord = booking.listing.landlord_id == actor.id
 
         if not (is_tenant or is_landlord):
-            raise BookingPermissionError(
-                _("Only the tenant or the listing owner can cancel this booking.")
-            )
+            raise BookingPermissionError(_("Only the tenant or the listing owner can cancel this booking."))
 
         if booking.status not in (BookingStatus.PENDING, BookingStatus.CONFIRMED):
-            raise BookingStatusTransitionError(
-                _("Only pending or confirmed bookings can be canceled.")
-            )
+            raise BookingStatusTransitionError(_("Only pending or confirmed bookings can be canceled."))
 
         today = timezone.localdate()
         if is_tenant:
@@ -231,29 +199,21 @@ class BookingService:
                     % {"days": CANCELLATION_DEADLINE_DAYS}
                 )
         elif today > booking.check_in:
-            raise BookingStatusTransitionError(
-                _("Cannot cancel a booking after the check-in date has passed.")
-            )
+            raise BookingStatusTransitionError(_("Cannot cancel a booking after the check-in date has passed."))
 
         booking.status = BookingStatus.CANCELED
         booking.canceled_at = timezone.now()
         booking.canceled_by = actor
         booking.save(update_fields=["status", "canceled_at", "canceled_by", "updated_at"])
 
-        transaction.on_commit(
-            lambda: logger.info("Booking #%s canceled by user #%s", booking.pk, actor.id)
-        )
+        transaction.on_commit(lambda: logger.info("Booking #%s canceled by user #%s", booking.pk, actor.id))
         return booking
 
     @staticmethod
     @transaction.atomic
     def complete_booking(*, booking_id: int, actor) -> Booking:
         try:
-            booking = (
-                Booking.objects.select_for_update()
-                .select_related("listing")
-                .get(pk=booking_id)
-            )
+            booking = Booking.objects.select_for_update().select_related("listing").get(pk=booking_id)
         except Booking.DoesNotExist as exc:
             raise BookingError(_("Booking not found.")) from exc
 
@@ -262,19 +222,13 @@ class BookingService:
             raise BookingPermissionError(_("You do not have permission to complete this booking."))
 
         if booking.status != BookingStatus.CONFIRMED:
-            raise BookingStatusTransitionError(
-                _("Only confirmed bookings can be marked as completed.")
-            )
+            raise BookingStatusTransitionError(_("Only confirmed bookings can be marked as completed."))
 
         if timezone.localdate() < booking.check_out:
-            raise BookingStatusTransitionError(
-                _("Booking cannot be marked as completed before the check-out date.")
-            )
+            raise BookingStatusTransitionError(_("Booking cannot be marked as completed before the check-out date."))
 
         booking.status = BookingStatus.COMPLETED
         booking.save(update_fields=["status", "updated_at"])
 
-        transaction.on_commit(
-            lambda: logger.info("Booking #%s marked as completed by user #%s", booking.pk, actor.id)
-        )
+        transaction.on_commit(lambda: logger.info("Booking #%s marked as completed by user #%s", booking.pk, actor.id))
         return booking

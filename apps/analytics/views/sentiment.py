@@ -37,7 +37,4 @@ class ReviewSentimentViewSet(
         if user.is_staff:
             return base_qs
 
-        return base_qs.filter(
-            Q(review__booking__listing__landlord=user)
-            | Q(review__booking__tenant=user)
-        )
+        return base_qs.filter(Q(review__booking__listing__landlord=user) | Q(review__booking__tenant=user))

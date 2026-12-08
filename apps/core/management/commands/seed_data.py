@@ -38,11 +38,23 @@ GERMAN_CITIES = [
 ]
 
 SAMPLE_REVIEWS = [
-    (5, "Hervorragende Wohnung! Sehr sauber, modern eingerichtet und perfekter Kontakt zum Vermieter."),
+    (
+        5,
+        "Hervorragende Wohnung! Sehr sauber, modern eingerichtet und perfekter Kontakt zum Vermieter.",
+    ),
     (5, "Wunderbarer Aufenthalt in zentraler Lage. Alles war wie beschrieben, gerne wieder!"),
-    (4, "Sehr gemütliche Unterkunft mit guter Anbindung. Kleiner Abzug nur wegen der Parkplatzsituation."),
-    (3, "Die Wohnung war in Ordnung für ein Wochenende, allerdings war es nachts etwas laut zur Straße."),
-    (2, "Leider entsprach die Sauberkeit im Bad nicht unseren Erwartungen und das WLAN fiel mehrfach aus."),
+    (
+        4,
+        "Sehr gemütliche Unterkunft mit guter Anbindung. Kleiner Abzug nur wegen der Parkplatzsituation.",
+    ),
+    (
+        3,
+        "Die Wohnung war in Ordnung für ein Wochenende, allerdings war es nachts etwas laut zur Straße.",
+    ),
+    (
+        2,
+        "Leider entsprach die Sauberkeit im Bad nicht unseren Erwartungen und das WLAN fiel mehrfach aus.",
+    ),
 ]
 
 
@@ -123,10 +135,11 @@ class Command(BaseCommand):
                 },
             )
             rooms = random.randint(1, 5)
+            adj = random.choice(["Gemütliche", "Moderne", "Helle", "Ruhige", "Zentrale"])
             listing = Listing.objects.create(
                 landlord=random.choice(landlords),
                 address=address,
-                title=f"{random.choice(['Gemütliche', 'Moderne', 'Helle', 'Ruhige', 'Zentrale'])} {rooms}-Zimmer-Wohnung in {city}",
+                title=f"{adj} {rooms}-Zimmer-Wohnung in {city}",
                 description=(
                     f"Schöne und voll ausgestattete Unterkunft im Stadtteil {district} ({city}). "
                     f"Ideal für Geschäftsreisende und Urlauber. Schnelles WLAN, Küche und Balkon vorhanden."
@@ -189,7 +202,15 @@ class Command(BaseCommand):
             )
 
         # 5. Viewing history and popular search queries
-        for query in ["berlin", "berlin", "berlin", "magdeburg", "magdeburg", "gemütliche", "münchen"]:
+        for query in [
+            "berlin",
+            "berlin",
+            "berlin",
+            "magdeburg",
+            "magdeburg",
+            "gemütliche",
+            "münchen",
+        ]:
             SearchQueryHistory.objects.create(
                 user=random.choice(tenants),
                 raw_query=query.capitalize(),

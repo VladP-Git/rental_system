@@ -2,23 +2,23 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.core.validators import (
+    MaxLengthValidator,
     MaxValueValidator,
     MinLengthValidator,
     MinValueValidator,
     RegexValidator,
-    MaxLengthValidator,
 )
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
 from apps.core.constants import (
+    MAX_DESCRIPTION_LENGTH,
     MAX_GUESTS_COUNT,
     MAX_LISTING_PRICE,
     MAX_ROOMS_COUNT,
     MIN_GUESTS_COUNT,
     MIN_LISTING_PRICE,
     MIN_ROOMS_COUNT,
-    MAX_DESCRIPTION_LENGTH,
 )
 from apps.core.managers import AllObjectsManager, SoftDeleteQuerySet
 from apps.core.models import SoftDeleteModel, TimeStampedModel
@@ -112,7 +112,14 @@ class Address(SoftDeleteModel):
         verbose_name_plural = _("Property addresses")
         constraints = [
             models.UniqueConstraint(
-                fields=["postal_code", "city", "street", "house_number", "apartment_number", "deleted_at"],
+                fields=[
+                    "postal_code",
+                    "city",
+                    "street",
+                    "house_number",
+                    "apartment_number",
+                    "deleted_at",
+                ],
                 name="uq_active_property_address",
             ),
         ]
@@ -182,7 +189,7 @@ class Listing(SoftDeleteModel):
         verbose_name=_("Property type"),
     )
     is_active = models.BooleanField(
-        default=True,
+        default=False,
         verbose_name=_("Is active"),
     )
 
@@ -218,7 +225,10 @@ class Listing(SoftDeleteModel):
         ]
         indexes = [
             models.Index(fields=["is_active", "deleted_at", "price"], name="idx_lst_act_price"),
-            models.Index(fields=["is_active", "deleted_at", "rooms_count", "property_type"], name="idx_lst_act_specs"),
+            models.Index(
+                fields=["is_active", "deleted_at", "rooms_count", "property_type"],
+                name="idx_lst_act_specs",
+            ),
             models.Index(fields=["is_active", "deleted_at", "-created_at"], name="idx_lst_act_created"),
             models.Index(fields=["landlord", "deleted_at"], name="idx_lst_landlord"),
         ]
@@ -238,24 +248,35 @@ class SearchQueryHistory(TimeStampedModel):
     )
     raw_query = models.CharField(
         max_length=255,
-        verbose_name=_("Raw query"),
+        blank=True,
+        default="",
+        verbose_name=_("Raw search query"),
     )
     normalized_query = models.CharField(
         max_length=255,
+        blank=True,
+        default="",
         db_index=True,
-        verbose_name=_("Normalized query"),
+        verbose_name=_("Normalized search query"),
+    )
+    filters = models.JSONField(
+        default=dict,
+        blank=True,
+        verbose_name=_("Applied search filters"),
     )
 
     class Meta:
-        db_table = "listings_search_queries"
+        db_table = "listings_search_history"
         verbose_name = _("Search query history")
-        verbose_name_plural = _("Search queries history")
+        verbose_name_plural = _("Search query histories")
         indexes = [
             models.Index(fields=["normalized_query", "-created_at"], name="idx_search_norm_created"),
+            models.Index(fields=["user", "-created_at"], name="idx_search_user_created"),
         ]
 
     def __str__(self) -> str:
-        return f"{self.normalized_query} ({self.created_at:%Y-%m-%d %H:%M})"
+        summary = self.normalized_query or str(self.filters)
+        return f"Search: '{summary}' by user #{self.user_id or 'anon'}"
 
 
 class ListingViewHistory(models.Model):

@@ -30,7 +30,10 @@ class UserAdmin(SoftDeleteAdminMixin, BaseUserAdmin):
             _("Permissions"),
             {"fields": ("is_active", "is_staff", "is_superuser", "groups", "user_permissions")},
         ),
-        (_("Important dates"), {"fields": ("last_login", "date_joined", "created_at", "updated_at", "deleted_at")}),
+        (
+            _("Important dates"),
+            {"fields": ("last_login", "date_joined", "created_at", "updated_at", "deleted_at")},
+        ),
     )
     add_fieldsets = (
         (

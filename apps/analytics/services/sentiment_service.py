@@ -23,9 +23,7 @@ class SentimentAnalysisSchema(BaseModel):
     sentiment: Literal["POSITIVE", "NEUTRAL", "NEGATIVE"] = Field(
         description="Overall emotional tone of the guest review."
     )
-    response_text: str = Field(
-        description="Polite customer support email body in the same language as the review."
-    )
+    response_text: str = Field(description="Polite customer support email body in the same language as the review.")
 
 
 SYSTEM_PROMPT = """You are a senior customer support manager for a German residential rental platform.
@@ -34,7 +32,8 @@ Analyze the guest's review and rating (from 1 to 5):
 2. Write a polite, personalized email response to the guest in the SAME language as their review:
    - For POSITIVE reviews: thank the guest warmly for their stay and feedback.
    - For NEUTRAL reviews: thank the guest for their honest feedback and note that we continuously improve our service.
-   - For NEGATIVE reviews: sincerely apologize for the inconvenience experienced during their stay and assure them that our quality team is reviewing the issue with the host.
+   - For NEGATIVE reviews: sincerely apologize for the inconvenience experienced during their stay
+    and assure them that our quality team is reviewing the issue with the host.
 Keep the response concise (3-5 sentences), natural, and without placeholder brackets."""
 
 
@@ -42,8 +41,8 @@ class SentimentAnalysisService:
     @staticmethod
     def _build_providers() -> list[tuple[str, object]]:
         """
-        Возвращает упорядоченный список кортежей (имя_провайдера, runnable_цепочка)
-        для последовательного вызова с явным логированием переключений.
+        Returns an ordered list of (provider_name, runnable_chain) tuples
+        for sequential execution with explicit fallback logging.
         """
         prompt = ChatPromptTemplate.from_messages(
             [

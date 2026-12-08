@@ -47,9 +47,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
                     {"current_password": _("Current password is required to change email address.")}
                 )
             if not self.instance.check_password(current_password):
-                raise serializers.ValidationError(
-                    {"current_password": _("Current password is incorrect.")}
-                )
+                raise serializers.ValidationError({"current_password": _("Current password is incorrect.")})
         attrs.pop("current_password", None)
         return attrs
 
