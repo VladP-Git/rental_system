@@ -11,7 +11,7 @@ LOGS_DIR.mkdir(exist_ok=True)
 
 env = environ.Env(
     DEBUG=(bool, False),
-    ALLOWED_HOSTS=(list, ["127.0.0.1", "localhost", "rental-system.fox-serverlab.dedyn.io"]),
+    ALLOWED_HOSTS=(list, ["127.0.0.1", "localhost"]),
 )
 environ.Env.read_env(BASE_DIR / ".env")
 
@@ -74,7 +74,7 @@ WSGI_APPLICATION = "config.wsgi.application"
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 CSRF_TRUSTED_ORIGINS = env.list(
     "CSRF_TRUSTED_ORIGINS",
-    default=["https://rental-system.fox-serverlab.dedyn.io"],
+    default=["http://127.0.0.1", "http://localhost"],
 )
 
 DB_ENGINE = env("DB_ENGINE", default="django.db.backends.sqlite3")
@@ -179,6 +179,7 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENT_SPLIT_REQUEST": True,
+    "REDOC_DIST": "https://cdn.jsdelivr.net/npm/redoc@2.1.5",
 }
 
 # Email
@@ -203,7 +204,7 @@ TASKS = {
     }
 }
 
-# • SQL query and application logging
+# SQL query and application logging
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
