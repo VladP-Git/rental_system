@@ -77,10 +77,12 @@ services:
   certbot:
     image: certbot/certbot:latest
     container_name: rental_system_certbot
+    restart: unless-stopped
     volumes:
       - certbot_www:/var/www/certbot
       - certbot_conf:/etc/letsencrypt
     entrypoint: "/bin/sh -c 'trap exit TERM; while :; do certbot renew --webroot -w /var/www/certbot --quiet; sleep 12h & wait $${!}; done;'"
+
 
 volumes:
   mysql_data:

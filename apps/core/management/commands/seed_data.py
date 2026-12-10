@@ -199,6 +199,7 @@ class Command(BaseCommand):
                 guests_count=1,
                 price_per_night=listing.price,
                 status=b_status,
+                canceled_by=tenant if b_status == BookingStatus.CANCELED else None,
             )
 
         # 5. Viewing history and popular search queries

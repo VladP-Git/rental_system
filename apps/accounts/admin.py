@@ -1,9 +1,11 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from apps.accounts.models.user import User
 from apps.core.admin import SoftDeleteAdminMixin
+from apps.listings.models.listing import Listing
 
 
 @admin.register(User)
@@ -44,6 +46,15 @@ class UserAdmin(SoftDeleteAdminMixin, BaseUserAdmin):
             },
         ),
     )
+
+    def delete_queryset(self, request, queryset):
+        user_ids = list(queryset.values_list("id", flat=True))
+        super().delete_queryset(request, queryset)
+        if user_ids:
+            Listing.all_objects.filter(landlord_id__in=user_ids, is_active=True).update(
+                is_active=False,
+                updated_at=timezone.now(),
+            )
 
     @admin.display(description=_("Roles"))
     def get_roles(self, obj) -> str:

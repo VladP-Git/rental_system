@@ -54,7 +54,7 @@ cd rental_system
 uv sync
 
 # 2. Создание файла окружения
-cp .env.example .env
+cp .env_example .env
 
 # 3. Применение миграций и наполнение тестовыми данными
 uv run python manage.py migrate
@@ -75,7 +75,7 @@ uv run python manage.py test
 
 ```bash
 # 1. Заполните .env (укажите DB_NAME, DB_USER, DB_PASSWORD, DB_ROOT_PASSWORD)
-cp .env.example .env
+cp .env_example .env
 
 # 2. Сборка и запуск контейнеров
 docker compose up -d --build

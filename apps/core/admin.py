@@ -21,3 +21,4 @@ class SoftDeleteAdminMixin(admin.ModelAdmin):
     def restore_selected(self, request, queryset):
         for obj in queryset:
             obj.restore()
+            self.log_change(request, obj, "Restored soft-deleted item")

@@ -29,6 +29,7 @@ class AddressAdmin(SoftDeleteAdminMixin):
 
 @admin.register(Listing)
 class ListingAdmin(SoftDeleteAdminMixin):
+    actions = ["restore_selected", "approve_listings"]
     list_display = (
         "id",
         "title",
@@ -46,6 +47,13 @@ class ListingAdmin(SoftDeleteAdminMixin):
     list_filter = ("property_type", "is_active", "address__federal_state", "deleted_at")
     search_fields = ("title", "description", "address__city", "landlord__email")
     readonly_fields = ("created_at", "updated_at", "deleted_at")
+
+    @admin.action(description="Approve selected listings (set Is active = True)")
+    def approve_listings(self, request, queryset):
+        for obj in queryset:
+            obj.is_active = True
+            obj.save(update_fields=["is_active", "updated_at"])
+            self.log_change(request, obj, "Approved listing")
 
 
 @admin.register(SearchQueryHistory)

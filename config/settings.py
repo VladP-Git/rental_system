@@ -98,7 +98,7 @@ else:
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
-            "NAME": BASE_DIR / env("DB_NAME", default="db.sqlite3"),
+            "NAME": BASE_DIR / env("SQLITE_DB_NAME", default="db.sqlite3"),
             "OPTIONS": {
                 "timeout": 20,
             },

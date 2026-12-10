@@ -1,10 +1,15 @@
+from decimal import Decimal
+
+from django.contrib.admin.sites import AdminSite
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
 
+from apps.accounts.admin import UserAdmin
 from apps.accounts.constants import UserRole
+from apps.listings.models.listing import Address, FederalState, Listing, PropertyType
 
 User = get_user_model()
 
@@ -32,7 +37,7 @@ class AccountsAPITests(APITestCase):
         self.assertIn("access", response.data)
         self.assertIn("refresh", response.data)
 
-        # Повторная регистрация с тем же email в другом регистре должна быть отклонена
+        # Re-registration with the same email address, using a different letter case, should be rejected.
         duplicate_response = self.client.post(self.register_url, payload, format="json")
         self.assertEqual(duplicate_response.status_code, status.HTTP_400_BAD_REQUEST)
 
@@ -44,7 +49,7 @@ class AccountsAPITests(APITestCase):
         )
         self.client.force_authenticate(user=user)
 
-        # Попытка сменить email без текущего пароля
+        # An attempt to change the email address without the current password.
         res_no_pwd = self.client.patch(
             self.profile_url,
             {"email": "new@example.de"},
@@ -53,7 +58,7 @@ class AccountsAPITests(APITestCase):
         self.assertEqual(res_no_pwd.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("current_password", res_no_pwd.data)
 
-        # Успешная смена email с верным текущим паролем
+        # Email successfully changed using the correct current password.
         res_ok = self.client.patch(
             self.profile_url,
             {"email": "new@example.de", "current_password": "StrongPassword2026!"},
@@ -61,3 +66,69 @@ class AccountsAPITests(APITestCase):
         )
         self.assertEqual(res_ok.status_code, status.HTTP_200_OK)
         self.assertEqual(res_ok.data["email"], "new@example.de")
+
+    def test_soft_deleting_user_deactivates_active_listings(self):
+        landlord = User.objects.create_user(
+            email="leaving.host@example.de",
+            name="Leaving Host",
+            password="StrongPassword2026!",
+        )
+        address = Address.objects.create(
+            federal_state=FederalState.BERLIN,
+            city="Berlin",
+            postal_code="10115",
+            street="Linienstraße",
+            house_number="12",
+        )
+        listing = Listing.objects.create(
+            landlord=landlord,
+            address=address,
+            title="Bright Berlin Apartment",
+            description="Quiet courtyard apartment in Mitte.",
+            price=Decimal("110.00"),
+            rooms_count=2,
+            max_guests=2,
+            property_type=PropertyType.APARTMENT,
+            is_active=True,
+        )
+
+        landlord.delete()
+        listing.refresh_from_db()
+        self.assertFalse(listing.is_active)
+
+        landlord.restore()
+        listing.refresh_from_db()
+        self.assertFalse(listing.is_active)
+
+    def test_admin_bulk_delete_users_deactivates_active_listings(self):
+        landlord = User.objects.create_user(
+            email="bulk.host@example.de",
+            name="Bulk Host",
+            password="StrongPassword2026!",
+        )
+        address = Address.objects.create(
+            federal_state=FederalState.HAMBURG,
+            city="Hamburg",
+            postal_code="22767",
+            street="Max-Brauer-Allee",
+            house_number="40",
+        )
+        listing = Listing.objects.create(
+            landlord=landlord,
+            address=address,
+            title="Altona Studio Flat",
+            description="Compact studio close to the station.",
+            price=Decimal("85.00"),
+            rooms_count=1,
+            max_guests=2,
+            property_type=PropertyType.STUDIO,
+            is_active=True,
+        )
+
+        user_admin = UserAdmin(User, AdminSite())
+        user_admin.delete_queryset(request=None, queryset=User.objects.filter(pk=landlord.pk))
+
+        landlord.refresh_from_db()
+        listing.refresh_from_db()
+        self.assertTrue(landlord.is_deleted)
+        self.assertFalse(listing.is_active)

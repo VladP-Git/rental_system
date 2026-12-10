@@ -78,5 +78,13 @@ class User(AbstractBaseUser, PermissionsMixin, SoftDeleteModel):
             self.email = self.email.strip().lower()
         super().save(*args, **kwargs)
 
+    def delete(self, using=None, keep_parents=False) -> tuple[int, dict[str, int]]:
+        result = super().delete(using=using, keep_parents=keep_parents)
+        self.listings.filter(is_active=True).update(
+            is_active=False,
+            updated_at=timezone.now(),
+        )
+        return result
+
     def __str__(self) -> str:
         return f"{self.name} <{self.email}>"
